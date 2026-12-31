@@ -1,0 +1,67 @@
+# Builds the installers for Mac and Linux and publishes them, whenever a version tag such as v0.2.0 is pushed.
+# Without Apple signing keys the Mac app still installs through install.sh, but not by double-clicking the .dmg,
+# and it can't update itself. Add these secrets when you have them: CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID,
+# APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: ubuntu-24.04, os: linux, arch: x64 }
+          - { on: ubuntu-24.04-arm, os: linux, arch: arm64 }
+          - { on: macos-15, os: mac, arch: arm64 }
+          - { on: macos-15, os: mac, arch: x64 }
+    runs-on: ${{ matrix.on }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - if: matrix.os == 'linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y rpm libarchive-tools bubblewrap socat
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: node scripts/get-python.js ${{ matrix.os }} ${{ matrix.arch }}
+      # The Intel Mac build is made on an Apple Silicon computer, so it is tested only as far as the other Mac build is.
+      - if: matrix.os == 'linux' || matrix.arch == 'arm64'
+        run: HEADLESS=${{ matrix.os == 'linux' && '1' || '' }} npm test
+      - run: npm run build && npx electron-builder --config electron-builder.config.js --${{ matrix.os }} --${{ matrix.arch }} --publish never
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ${{ matrix.os }}-${{ matrix.arch }}
+          path: |
+            release/Commander-*
+            release/latest*.yml
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { path: files }
+      # Both Mac builds write the same latest-mac.yml, so the two lists of files are joined.
+      - run: |
+          mkdir out && cp files/*/Commander-* out/ && cp files/linux-*/latest*.yml out/
+          python3 - <<'PY'
+          import yaml
+          a, b = (yaml.safe_load(open(f'files/mac-{x}/latest-mac.yml')) for x in ('arm64', 'x64'))
+          b['files'] += a['files']
+          yaml.safe_dump(b, open('out/latest-mac.yml', 'w'), sort_keys=False)
+          PY
+          sed "s#OWNER/REPO#$GITHUB_REPOSITORY#g" install.sh > out/install.sh
+          gh release create "$GITHUB_REF_NAME" out/* --title "Commander $GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

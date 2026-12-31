@@ -1,0 +1,61 @@
+{
+  "name": "commander",
+  "version": "0.1.0",
+  "description": "A document workspace for working with Claude",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "npm run build && electron .",
+    "demo": "npm run build && electron . --demo",
+    "login": "node scripts/login.js",
+    "account": "node scripts/login.js --status",
+    "test": "npm run build && node test/run.js && node test/viewer.js && node test/engine.js",
+    "build": "node scripts/build.js",
+    "sample": "node scripts/make-sample.js",
+    "python": "node scripts/get-python.js",
+    "release": "npm run build && npm run python && electron-builder --config electron-builder.config.js --publish never"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.358",
+    "chokidar": "^6.0.1",
+    "electron-updater": "^6.8.11",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@aiden0z/pptx-renderer": "^1.4.0",
+    "@fontsource/carlito": "^6.0.2",
+    "diff": "^10.0.1",
+    "docx": "^9.23.0",
+    "docx-preview": "^0.4.1",
+    "dompurify": "^3.5.2",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "exceljs": "^4.4.0",
+    "fast-formula-parser": "^1.0.19",
+    "heic-to": "^1.6.7",
+    "jszip": "^3.10.2",
+    "mammoth": "^1.13.1",
+    "marked": "^18.4.5",
+    "numfmt": "^4.2.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
+    "playwright-core": "^1.66.1",
+    "postal-mime": "^4.3.1",
+    "pptxgenjs": "^4.0.1"
+  },
+  "private": true,
+  "overrides": {
+    "exceljs": {
+      "unzipper": "^0.12.5",
+      "uuid": "^11.1.1"
+    },
+    "electron-updater": {
+      "semver": "^7.8.6"
+    }
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "UNLICENSED",
+  "author": "Commander"
+}

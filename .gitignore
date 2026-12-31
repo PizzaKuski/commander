@@ -1,0 +1,9 @@
+node_modules/
+dist/
+vendor/
+release/
+test/shots/
+*.log
+.DS_Store
+.env*
+.claude/settings.local.json
